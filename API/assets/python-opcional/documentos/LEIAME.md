@@ -24,9 +24,11 @@ documento: str = Field(..., min_length=11, max_length=20, description="CPF ou CN
 @field_validator("documento")
 @classmethod
 def validar_documento(cls, valor: str) -> str:
-    normalizar_documento(valor.strip())  # lança ValueError se inválido -> 422 entrada_invalida
-    return valor.strip()
+    normalizar_documento(valor)  # já remove espaços e pontuação; ValueError -> 422 entrada_invalida
+    return valor
 ```
+
+Não use `valor.strip()` aqui: ele apagaria caracteres de controle que têm de ser recusados.
 
 3. Na rota, use o valor normalizado nas consultas e **nunca devolva o CPF completo**: responda com `mascarar(...)`
    e não registre o documento em log.

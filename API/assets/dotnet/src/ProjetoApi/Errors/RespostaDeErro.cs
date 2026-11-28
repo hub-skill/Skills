@@ -29,6 +29,14 @@ public static class RespostaDeErro
     public static Task EscreverGenericoAsync(HttpContext contexto)
     {
         var status = contexto.Response.StatusCode;
+
+        // Corpo enviado sem Content-Type JSON: o framework responderia 415; o template Python responde 422.
+        if (status == StatusCodes.Status415UnsupportedMediaType)
+        {
+            return EscreverAsync(contexto, StatusCodes.Status422UnprocessableEntity, "entrada_invalida",
+                "Dados de entrada inválidos.", contexto.RequestAborted);
+        }
+
         var frase = ReasonPhrases.GetReasonPhrase(status);
         return EscreverAsync(
             contexto,

@@ -16,12 +16,14 @@ from pydantic import AfterValidator, BaseModel, ConfigDict, Field
 
 _CONTROLE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
 _EMAIL = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+# Os mesmos espaços do Trim() do .NET: o str.strip() sem argumento apagaria os controles U+001C a U+001F.
+_ESPACOS = "".join(c for c in map(chr, range(0x3001)) if c.isspace() and not "\x1c" <= c <= "\x1f")
 
 MAXIMO_DE_ITENS = 100
 
 
 def _texto_limpo(valor: str) -> str:
-    valor = valor.strip()
+    valor = valor.strip(_ESPACOS)
     if not valor:
         raise ValueError("texto vazio")
     if _CONTROLE.search(valor):

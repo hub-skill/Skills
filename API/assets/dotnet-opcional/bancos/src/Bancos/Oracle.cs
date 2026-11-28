@@ -38,15 +38,17 @@ public static class ErrosOracle
         {
             return await operacao().ConfigureAwait(false);
         }
-        catch (OracleException e) when (e.Number == Cancelado)
+        catch (OracleException e) when (Traducao(e.Number, e) is { } traduzida)
         {
-            throw new BancoExpirouException(e);
-        }
-        catch (OracleException e) when (EhIndisponivel(e.Number))
-        {
-            throw new BancoIndisponivelException(e);
+            throw traduzida;
         }
     }
+
+    /// <summary>503 ou 504 conforme o número do erro; nulo = erro de programação, que continua 500.</summary>
+    public static ErroDeBancoException? Traducao(int numero, Exception causa) =>
+        numero == Cancelado ? new BancoExpirouException(causa)
+        : EhIndisponivel(numero) ? new BancoIndisponivelException(causa)
+        : null;
 
     public static bool EhIndisponivel(int numero) => Indisponivel.Contains(numero) || numero is >= 12500 and <= 12699;
 }

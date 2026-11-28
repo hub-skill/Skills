@@ -60,7 +60,7 @@ as duas stacks.
 > Use `MSYS_NO_PATHCONV=1` e `//var/run/docker.sock` (barra dupla). No PowerShell isso não acontece.
 
 ```powershell
-docker build -t projeto-api:0.1.0 .
+docker build --no-cache -t projeto-api:0.1.0 .   # com cache, o apt-get upgrade antigo é reaproveitado
 # Lint do Dockerfile e varredura de vulnerabilidades sem instalar nada (rodam como containers):
 Get-Content Dockerfile | docker run --rm -i hadolint/hadolint:v2.12.0
 docker run --rm -v //var/run/docker.sock:/var/run/docker.sock aquasec/trivy:0.58.1 image --severity HIGH,CRITICAL --ignore-unfixed projeto-api:0.1.0

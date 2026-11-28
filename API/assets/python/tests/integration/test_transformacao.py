@@ -40,10 +40,21 @@ async def test_rejeita_chave_errada(cliente: AsyncClient) -> None:
     afirmar_problema(resposta, 401, "http_401")
 
 
+async def test_apara_espacos_antes_de_medir_o_tamanho(cliente: AsyncClient) -> None:
+    resposta = await cliente.post(URL, json={"texto": "a" * 9_999 + "    "}, headers=CABECALHOS)
+    assert resposta.status_code == 200
+
+
+async def test_corpo_que_nao_e_json_responde_422(cliente: AsyncClient) -> None:
+    cabecalhos = {**CABECALHOS, "Content-Type": "text/plain"}
+    resposta = await cliente.post(URL, content=b'{"texto": "ola"}', headers=cabecalhos)
+    afirmar_problema(resposta, 422, "entrada_invalida")
+
+
 @pytest.mark.parametrize(
     "texto",
-    ["", "   ", "a" * 10_001, "ola\x00mundo", "ola\x07"],
-    ids=["vazio", "so_espacos", "acima_do_maximo", "byte_nulo", "controle"],
+    ["", "   ", "a" * 10_001, "ola\x00mundo", "ola\x07", "ola\x1f", "\x1cola"],
+    ids=["vazio", "so_espacos", "acima_do_maximo", "byte_nulo", "controle", "ctrl_no_fim", "ctrl_no_inicio"],
 )
 async def test_rejeita_entrada_invalida(cliente: AsyncClient, texto: str) -> None:
     resposta = await cliente.post(URL, json={"texto": texto}, headers=CABECALHOS)

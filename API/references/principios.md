@@ -47,7 +47,7 @@ Estas regras valem para qualquer linguagem.
 - Propriedades: entradas geradas automaticamente.
 - Contrato: fuzzing a partir do OpenAPI.
 - Carga antes de releases.
-- Cobertura mínima no CI.
+- **Cobertura de 100% das linhas, sempre** (`--cov-fail-under=100` no pytest e no CI; no .NET, limite de 100% de linhas no coverlet). Vale para todo pacote novo ou alterado, inclusive ramos de erro, "não encontrado" e a subida do serviço. Linha que de fato não dá para testar só sai da conta com `# pragma: no cover` e o motivo escrito ao lado, e o relatório diz quais foram. Cobertura de linha é o piso, não a prova: os testes continuam conferindo o comportamento.
 
 **Observabilidade e deploy**
 - Logs estruturados em JSON com `request_id`.

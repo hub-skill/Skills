@@ -49,7 +49,8 @@ Ao adaptar:
 
 Rode quando o Docker estiver instalado (`docker version` responde):
 
-1. `docker build` sem erro.
+1. `docker build --no-cache` sem erro. Sem `--no-cache` a camada do `apt-get upgrade` é reaproveitada e a imagem sai
+   com correções antigas.
 2. hadolint sem avisos; trivy `HIGH,CRITICAL` corrigíveis = zero.
 3. Usuário da imagem não root; `docker history` sem segredo; no Python, `/app` só com `.venv` e `app`.
 4. `docker run` com o `.env.docker`: `/health/ready` 200 e uma chamada real com `X-API-Key` igual à que roda fora
@@ -74,6 +75,10 @@ veja a nota sobre `MSYS_NO_PATHCONV` em `references/imagens.md` antes de montar 
   - banco inacessível: `live` 200, `ready` 503 e `503 banco_indisponivel` (Python em ~5 s pela espera do pool;
     .NET em ~0,1 s), sem o container cair;
   - não foi preciso mexer no `pg_hba.conf` nem no listener do Oracle nessa máquina.
+- **Reconferidos** em 28/11/2026 com PostgreSQL (templates Python e .NET com todos os módulos): hadolint limpo,
+  usuário não root, sem segredo na imagem, 20/20 conferências com o banco do Windows, banco fora = `ready` 503 com o
+  container de pé, trivy zero. A imagem Python construída com cache tinha 1 HIGH já corrigido no Debian: zerou com
+  `--no-cache`. Oracle não foi retestado nesse dia.
 
 ## Passo 5: entregar
 

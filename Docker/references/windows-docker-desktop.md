@@ -66,7 +66,7 @@ docker run --rm postgres:18 pg_isready -h host.docker.internal -p 5432
 
 ```powershell
 # 1. imagem
-docker build -t projeto-api:0.1.0 .
+docker build --no-cache -t projeto-api:0.1.0 .
 Get-Content Dockerfile -Raw | docker run --rm -i hadolint/hadolint:v2.12.0
 docker run --rm -v //var/run/docker.sock:/var/run/docker.sock -v trivy-cache:/root/.cache aquasec/trivy:0.58.1 image --quiet --severity HIGH,CRITICAL --ignore-unfixed projeto-api:0.1.0
 

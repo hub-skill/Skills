@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Data.Common;
 using System.Globalization;
 using System.Net;
 using System.Net.Http.Json;
@@ -10,6 +11,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using ProjetoApi.Movimentacao;
 using ProjetoApi.Services;
+using ProjetoApi.Testes;
 using Xunit;
 
 namespace ProjetoApi.IntegrationTests;
@@ -288,6 +290,9 @@ public sealed class MovimentacaoFactory : WebApplicationFactory<Program>
         builder.ConfigureTestServices(servicos =>
         {
             // Troque também os repositórios reais de consulta (módulo bancos), se a API os tiver.
+            // /health/ready e consultas usam um banco falso: o teste não tem banco no ar.
+            servicos.RemoveAll<DbDataSource>();
+            servicos.AddSingleton<DbDataSource>(new FonteFalsa());
             servicos.RemoveAll<IRepositorioDeMovimentacao>();
             servicos.AddSingleton<IRepositorioDeMovimentacao>(Movimentacao);
             servicos.RemoveAll<MovimentacaoOpcoes>();

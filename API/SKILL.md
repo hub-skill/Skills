@@ -49,8 +49,8 @@ Se o usuário não souber, assuma o padrão seguro e declare a suposição na re
 
 Os templates ficam em `assets/<linguagem>/` com a mesma estrutura de pastas do projeto final. Copie-os para o destino e adapte:
 
-- Python: `assets/python/` contém `app/` (com `__init__.py` em todos os pacotes), `tests/conftest.py` (variáveis de ambiente definidas antes de importar a app), `tests/unit/`, `tests/integration/`, `pyproject.toml` (uv, ruff, mypy strict, pytest), `.env.example` e `postman/`.
-- C#: `assets/dotnet/` contém `global.json`, `Directory.Build.props`, `Directory.Packages.props`, `src/ProjetoApi/`, `tests/ProjetoApi.UnitTests/`, `tests/ProjetoApi.IntegrationTests/` e `postman/`.
+- Python: `assets/python/` contém `app/` (com `__init__.py` em todos os pacotes), `tests/conftest.py` (variáveis de ambiente definidas antes de importar a app), `tests/unit/`, `tests/integration/`, `pyproject.toml` (uv, ruff, mypy strict, pytest), `.env.example`, `.gitignore` e `postman/`.
+- C#: `assets/dotnet/` contém `global.json`, `Directory.Build.props`, `Directory.Packages.props`, `ProjetoApi.slnx`, `src/ProjetoApi/`, `tests/ProjetoApi.UnitTests/`, `tests/ProjetoApi.IntegrationTests/`, `verificar-cobertura.ps1`, `.gitignore` e `postman/`.
 
 Ao adaptar, troque o nome do projeto e a regra de negócio em `transformacao.py` ou `TransformacaoService.cs`. Mantenha as demais regras de segurança, a não ser que o usuário justifique a mudança.
 
@@ -107,16 +107,21 @@ Toda API gerada sai com uma **`DOCUMENTACAO.md` na raiz da pasta da API**, para 
 Execute as verificações da linguagem quando o ambiente permitir:
 
 - Python: `ruff check`, `ruff format --check`, `mypy app`, `pytest`.
-- C#: `dotnet format --verify-no-changes`, `dotnet build`, `dotnet test`, `dotnet list package --vulnerable --include-transitive`.
+- C#: `dotnet format --verify-no-changes`, `dotnet build`, `powershell -ExecutionPolicy Bypass -File verificar-cobertura.ps1` (roda os testes e falha abaixo de 100%; no CI Linux, `pwsh verificar-cobertura.ps1`), `dotnet list package --vulnerable --include-transitive`.
+
+Ao renomear o projeto C#, renomeie também a solução `ProjetoApi.slnx` e os caminhos dentro dela.
+
+**A cobertura de testes é de 100% das linhas, sempre** (não 85%, não 97%): o pytest roda com `--cov-fail-under=100` e o CI falha abaixo disso. Ao entregar, informe a cobertura real e as linhas que faltam; se ficar abaixo de 100%, feche com testes antes de entregar (ramos de erro e "não encontrado" também, e a subida do serviço com o ciclo de vida da aplicação). Só use `# pragma: no cover` com o motivo escrito e avise o usuário. Testes que dependem de banco e pulam sem `.env` não contam para o CI: o que o CI não cobre precisa de teste com dublê (pool ou repositório falso).
 
 Se não conseguir executar, diga isso ao usuário. Não afirme que os testes passaram sem tê-los rodado.
 
 ### Situação dos templates
 
-Validados em 11 e 12/11/2026, no Windows, com PostgreSQL e Oracle reais: **Python** (uv, Python 3.12+) com 55 testes no template, 75 com `entrada-json` e
-170 com todos os módulos (ruff, format, mypy strict e bandit limpos; cobertura 100%, 100% e 94%); **.NET** (SDK 10) com 48, 68 e 154 testes
-(`dotnet format` sem mudanças, build com 0 avisos, nenhum pacote vulnerável). Coleções Postman validadas com os templates rodando. O detalhe
-(datas, correções que cada validação exigiu) está em `references/historico-de-validacao.md`.
+Conferidos em 28/11/2026, no Windows, com **PostgreSQL 18 real** e cobertura de **100%** nas quatro montagens:
+**Python** (uv, 3.12) com 59 testes no template e 192 com todos os módulos; **.NET** (SDK 10) com 50 e 184. Ruff, mypy
+strict, bandit, pip-audit, `dotnet format` e pacotes vulneráveis sem apontamento. Exceção na conta do .NET:
+`MovimentacaoOracle` (`ExcludeFromCodeCoverage`). **Oracle** não foi retestado em 28/11 (último teste real: 12/11).
+O detalhe está em `references/historico-de-validacao.md`.
 
 ### Lições (leia antes de gerar ou revisar)
 

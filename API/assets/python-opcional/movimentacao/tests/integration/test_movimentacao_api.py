@@ -11,6 +11,7 @@ from datetime import UTC, datetime
 
 import pytest
 import pytest_asyncio
+from fastapi import Request, Response
 from httpx import ASGITransport, AsyncClient
 
 from app.core.config import get_settings
@@ -21,6 +22,7 @@ from app.movimentacao.http import Movimentacao
 from app.movimentacao.registros import RegistroMovimentacao
 from app.services.transformacao import get_transformador
 from tests.contrato import afirmar_problema
+from tests.dubles import PoolFalso
 
 URL = "/api/v1/transformar"
 CABECALHOS = {"X-API-Key": os.environ["API_KEY"]}
@@ -213,8 +215,12 @@ async def test_sem_chave_valida_nao_entra_na_movimentacao(
 
 
 async def test_health_e_metrics_nao_entram_na_movimentacao(
-    cliente: AsyncClient, repo: RepositorioFalso, movimentacao: Movimentacao
+    cliente: AsyncClient,
+    repo: RepositorioFalso,
+    movimentacao: Movimentacao,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    monkeypatch.setattr(app.state, "pool", PoolFalso(), raising=False)  # /health/ready sem banco
     for rota in ("/health/live", "/health/ready", "/metrics"):
         resposta = await cliente.get(rota)
         assert resposta.status_code == 200
@@ -335,3 +341,14 @@ async def test_iniciar_grava_em_segundo_plano_e_parar_encerra(
     assert (
         gravada.status_http == 422 and gravada.erro is not None and gravada.erro.codigo == "entrada_invalida"
     )
+
+
+async def test_requisicao_nao_aberta_passa_intacta(
+    repo: RepositorioFalso, movimentacao: Movimentacao
+) -> None:
+    resposta = Response("ok")
+    sem_ulid = Request({"type": "http", "method": "GET", "path": "/x", "headers": []})
+
+    assert await movimentacao.completar(sem_ulid, resposta) is resposta
+    await movimentacao.parar()
+    assert repo.registros == [] and "x-requisicao" not in resposta.headers

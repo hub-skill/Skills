@@ -2,6 +2,15 @@
 
 Registro de quando e como cada template e módulo foi validado (números de testes, ferramentas, correções que a validação exigiu). Consulte quando precisar saber **o que já foi provado**; não é preciso ler para gerar uma API.
 
+- **Paridade, banco real e 100% (28/11/2026)**: PostgreSQL 18 num banco descartável, nas duas linguagens, com todos os
+  módulos: 20 conferências de ponta a ponta (CPF mascarado, erro gravado junto, privilégio só de `INSERT`, 600 chamadas
+  em paralelo gravadas) direto no Windows e em container. Correções: (1) Python media o tamanho antes de aparar e o
+  `strip()` apagava os controles U+001C a U+001F; (2) .NET respondia 415 para corpo que não é JSON (agora 422, como o
+  Python); (3) testes com o módulo `bancos` dependiam do banco: dublês `tests/dubles.py` e `DublesDeBanco.cs`;
+  (4) gravador do PostgreSQL .NET passou a usar `DbDataSource`. **Lição:** a fábrica de teste que registra o banco falso
+  esconde um registro esquecido no `Program.cs`; há um teste que confere o registro real. Comportamento medido: depois
+  de o banco derrubar as conexões, a primeira chamada responde 503 e as seguintes voltam sozinhas.
+
 - **C# (.NET): validado** em 11/11/2026, no Windows, com SDK 10.0.404, em dois cenários: template sozinho (29 testes: 10 unitários e 19 de integração) e template com os dois módulos opcionais aplicados conforme os LEIAME (66 testes: 47 unitários e 19 de integração). Nos dois: `dotnet format` sem mudanças, build com 0 avisos e 0 erros (avisos tratados como erro) e nenhum pacote vulnerável. Também foi usado de base para uma API real (Motor-de-Credito-Net), com PostgreSQL (Npgsql) e Oracle (ODP.NET).
   - `ComportamentoDaApiTests.cs` traz os testes genéricos que toda API gerada deve manter: 401 com formato padrão e `WWW-Authenticate`, rota inexistente (401 sem chave, 404 com chave), 413, JSON inválido = 400, health e cabeçalhos de segurança, 429 com `Retry-After`, 504, 500 genérico sem vazar detalhes e documentação só quando ligada. Ao adaptar, troque só `Url` e `CorpoValido`.
   - Revalidado em 11/11/2026 depois da correção do timeout (abaixo), nos dois cenários: template sozinho com 30 testes (11 unitários e 19 de integração) e template com os dois módulos opcionais com 67 testes (48 unitários e 19 de integração). Nos dois: format sem mudanças, build com 0 avisos e 0 erros e nenhum pacote vulnerável.

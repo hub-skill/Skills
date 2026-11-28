@@ -25,16 +25,21 @@ Use quando a API precisa **guardar o que recebeu e o que respondeu** (auditoria,
 | `src/Movimentacao/MovimentacaoMiddleware.cs`, `RegistroDeErrosHttp.cs`, `LogDeErros.cs` | Gera o ULID, guarda a resposta, grava e devolve `X-Requisicao`; liga o `RespostaDeErro` do template ao registro do erro |
 | `tests/MovimentacaoRegrasTests.cs`, `MovimentacaoFalhasTests.cs` | Regras e ULID sem banco; banco fora do ar (porta fechada, roda no CI) |
 | `tests/MovimentacaoApiTests.cs` | A API com repositório falso (fábrica própria) |
+| `tests/MovimentacaoGravacaoTests.cs`, `MovimentacaoMiddlewareTests.cs` | O SQL enviado (banco falso), a fila cheia ou parando e o corpo que estoura o limite |
 
 Sem Oracle, apague `MovimentacaoOracle.cs` e o teste de Oracle; sem PostgreSQL, o inverso.
+
+**Cobertura:** `MovimentacaoOracle` está marcado com `ExcludeFromCodeCoverage` (usa tipos concretos do ODP.NET: só um
+Oracle real prova que funciona). Em API com Oracle, faça o teste de ponta a ponta contra o banco e diga isso na entrega.
 
 ## Como incluir
 
 1. **Banco.** Troque `<schema>` (PostgreSQL), `<dono>` (Oracle, schema dono das tabelas, sem login) e `<usuario_app>` (o usuário da API) em
    `banco/<banco>/movimentacao.sql` e execute como administrador. O schema precisa existir e o usuário da API precisa de `USAGE` nele (PostgreSQL)
    ou `CREATE SESSION` (Oracle). Se já existe a **versão 1**, remova os objetos antigos (comandos no cabeçalho do SQL): a versão 2 não converte dados.
-2. **Arquivos.** Copie `src/Movimentacao/` para `src/ProjetoApi/Movimentacao/`, `MovimentacaoRegrasTests.cs` e `MovimentacaoFalhasTests.cs` para
-   `tests/ProjetoApi.UnitTests/` e `MovimentacaoApiTests.cs` para `tests/ProjetoApi.IntegrationTests/`. Ajuste o namespace `ProjetoApi`.
+2. **Arquivos.** Copie `src/Movimentacao/` para `src/ProjetoApi/Movimentacao/`; `MovimentacaoRegrasTests.cs`, `MovimentacaoFalhasTests.cs` e
+   `MovimentacaoGravacaoTests.cs` para `tests/ProjetoApi.UnitTests/`; `MovimentacaoApiTests.cs` e `MovimentacaoMiddlewareTests.cs` para
+   `tests/ProjetoApi.IntegrationTests/`. Ajuste o namespace `ProjetoApi`. Os testes usam o `DublesDeBanco.cs` do módulo `bancos`.
 3. **`Errors/RespostaDeErro.cs`**: registre o erro (acrescente o parâmetro `tipoExcecao` e a chamada no início de `EscreverAsync`):
 
 ```csharp
@@ -56,7 +61,7 @@ var tipoExcecao = status == StatusCodes.Status500InternalServerError ? exception
 await RespostaDeErro.EscreverAsync(httpContext, status, codigo, mensagem, cancellationToken, tipoExcecao);
 ```
 
-5. **`Program.cs`**: registre o repositório (com o `NpgsqlDataSource` que a API já usa, módulo `bancos`), a fila e o middleware, **o primeiro**:
+5. **`Program.cs`**: registre o repositório (com o mesmo `fonteDoBanco` do módulo `bancos`), a fila e o middleware, **o primeiro**:
 
 ```csharp
 using ProjetoApi.Movimentacao;

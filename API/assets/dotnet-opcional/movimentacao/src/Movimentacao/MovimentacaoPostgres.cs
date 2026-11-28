@@ -1,6 +1,6 @@
+using System.Data;
+using System.Data.Common;
 using System.Text.RegularExpressions;
-using Npgsql;
-using NpgsqlTypes;
 
 namespace ProjetoApi.Movimentacao;
 
@@ -8,14 +8,15 @@ namespace ProjetoApi.Movimentacao;
 /// Movimentação no PostgreSQL: o usuário da aplicação só tem INSERT em movimentacao e log_erros (nada de leitura, alteração
 /// ou exclusão). Cada lote é uma transação: a movimentação e, quando houver, o seu erro. A sessão da API é somente leitura
 /// (default_transaction_read_only): só as transações daqui pedem escrita.
+/// Recebe um <see cref="DbDataSource"/> (o NpgsqlDataSource é um) para os testes usarem um dublê, sem banco.
 /// </summary>
 public sealed partial class MovimentacaoPostgres : IRepositorioDeMovimentacao
 {
-    private readonly NpgsqlDataSource _fonte;
+    private readonly DbDataSource _fonte;
     private readonly string _sqlMovimentacao;
     private readonly string _sqlErro;
 
-    public MovimentacaoPostgres(NpgsqlDataSource fonte, string esquema)
+    public MovimentacaoPostgres(DbDataSource fonte, string esquema)
     {
         ArgumentNullException.ThrowIfNull(fonte);
         ValidarEsquema(esquema);
@@ -49,46 +50,62 @@ public sealed partial class MovimentacaoPostgres : IRepositorioDeMovimentacao
 
         await using var conexao = await _fonte.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
         await using var transacao = await conexao.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
-        await using (var leituraEscrita = new NpgsqlCommand("set transaction read write", conexao, transacao))
+        await using (var leituraEscrita = conexao.CreateCommand())
         {
+            leituraEscrita.Transaction = transacao;
+            leituraEscrita.CommandText = "set transaction read write";
             await leituraEscrita.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
         }
 
-        await using var lote = new NpgsqlBatch(conexao, transacao);
+        await using var lote = conexao.CreateBatch();
+        lote.Transaction = transacao;
         foreach (var r in registros)
         {
-            var comando = new NpgsqlBatchCommand(_sqlMovimentacao);
-            comando.Parameters.Add(new NpgsqlParameter { Value = r.RequisicaoId });
-            comando.Parameters.Add(new NpgsqlParameter { Value = r.Metodo });
-            comando.Parameters.Add(new NpgsqlParameter { Value = r.Rota });
-            comando.Parameters.Add(new NpgsqlParameter<string?> { TypedValue = r.RequisicaoConteudo, NpgsqlDbType = NpgsqlDbType.Text });
-            comando.Parameters.Add(new NpgsqlParameter { Value = r.RequisicaoEm.UtcDateTime, NpgsqlDbType = NpgsqlDbType.TimestampTz });
-            comando.Parameters.Add(new NpgsqlParameter { Value = r.SituacaoRequisicao });
-            comando.Parameters.Add(new NpgsqlParameter { Value = (short)r.StatusHttp });
-            comando.Parameters.Add(new NpgsqlParameter<string?> { TypedValue = r.RespostaConteudo, NpgsqlDbType = NpgsqlDbType.Text });
-            comando.Parameters.Add(new NpgsqlParameter { Value = r.RespostaEm.UtcDateTime, NpgsqlDbType = NpgsqlDbType.TimestampTz });
-            comando.Parameters.Add(new NpgsqlParameter { Value = r.SituacaoResposta });
-            lote.BatchCommands.Add(comando);
+            Acrescentar(lote, _sqlMovimentacao,
+                (DbType.String, r.RequisicaoId),
+                (DbType.String, r.Metodo),
+                (DbType.String, r.Rota),
+                (DbType.String, r.RequisicaoConteudo),
+                (DbType.DateTimeOffset, r.RequisicaoEm.ToUniversalTime()),
+                (DbType.String, r.SituacaoRequisicao),
+                (DbType.Int16, (short)r.StatusHttp),
+                (DbType.String, r.RespostaConteudo),
+                (DbType.DateTimeOffset, r.RespostaEm.ToUniversalTime()),
+                (DbType.String, r.SituacaoResposta));
 
             if (r.Erro is { } e)
             {
-                var erro = new NpgsqlBatchCommand(_sqlErro);
-                erro.Parameters.Add(new NpgsqlParameter { Value = r.RequisicaoId });
-                erro.Parameters.Add(new NpgsqlParameter { Value = e.RequestId });
-                erro.Parameters.Add(new NpgsqlParameter { Value = e.Metodo });
-                erro.Parameters.Add(new NpgsqlParameter { Value = e.Rota });
-                erro.Parameters.Add(new NpgsqlParameter { Value = (short)e.Status });
-                erro.Parameters.Add(new NpgsqlParameter { Value = e.Codigo });
-                erro.Parameters.Add(new NpgsqlParameter { Value = e.Titulo });
-                erro.Parameters.Add(new NpgsqlParameter<string?> { TypedValue = e.TipoExcecao, NpgsqlDbType = NpgsqlDbType.Varchar });
-                erro.Parameters.Add(new NpgsqlParameter<int?> { TypedValue = e.DuracaoMs, NpgsqlDbType = NpgsqlDbType.Integer });
-                erro.Parameters.Add(new NpgsqlParameter { Value = e.Ambiente });
-                lote.BatchCommands.Add(erro);
+                Acrescentar(lote, _sqlErro,
+                    (DbType.String, r.RequisicaoId),
+                    (DbType.String, e.RequestId),
+                    (DbType.String, e.Metodo),
+                    (DbType.String, e.Rota),
+                    (DbType.Int16, (short)e.Status),
+                    (DbType.String, e.Codigo),
+                    (DbType.String, e.Titulo),
+                    (DbType.String, e.TipoExcecao),
+                    (DbType.Int32, e.DuracaoMs),
+                    (DbType.String, e.Ambiente));
             }
         }
 
         await lote.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
         await transacao.CommitAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    private static void Acrescentar(DbBatch lote, string sql, params (DbType Tipo, object? Valor)[] valores)
+    {
+        var comando = lote.CreateBatchCommand();
+        comando.CommandText = sql;
+        foreach (var (tipo, valor) in valores)
+        {
+            var parametro = comando.CreateParameter();
+            parametro.DbType = tipo;
+            parametro.Value = valor ?? DBNull.Value;
+            comando.Parameters.Add(parametro);
+        }
+
+        lote.BatchCommands.Add(comando);
     }
 
     [GeneratedRegex("^[A-Za-z_][A-Za-z0-9_]*$")]

@@ -150,6 +150,19 @@ public sealed class ComportamentoDaApiTests(ApiFactory fabrica) : IClassFixture<
         await AfirmarProblema(resposta, HttpStatusCode.UnprocessableEntity, "entrada_invalida");
     }
 
+    [Fact]
+    public async Task Corpo_que_nao_e_json_responde_422()
+    {
+        using var conteudo = new StringContent("{\"texto\": \"ola\"}", Encoding.UTF8, "text/plain");
+        var resposta = await ClienteAutenticado().PostAsync(new Uri(Url, UriKind.Relative), conteudo);
+
+        await AfirmarProblema(resposta, HttpStatusCode.UnprocessableEntity, "entrada_invalida");
+    }
+
+    [Fact]
+    public void Erro_sem_titulo_proprio_mantem_o_do_framework() =>
+        Assert.Null(Errors.RespostaDeErro.TituloGenerico(418));
+
     [Theory]
     [InlineData("sem_chave", 401)]
     [InlineData("entrada_invalida", 422)]

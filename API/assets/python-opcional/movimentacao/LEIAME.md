@@ -26,8 +26,11 @@ Exige o módulo `bancos` (PostgreSQL e/ou Oracle). **Pergunte antes de incluir**
 | `app/movimentacao/postgres.py`, `oracle.py` | Repositórios: um lote por transação (movimentação e erro juntos); traduzem falhas do banco |
 | `app/movimentacao/http.py` | `Movimentacao`: gera o ULID na chegada, enfileira a gravação, devolve `X-Requisicao`, guarda os metadados do erro |
 | `tests/unit/test_movimentacao.py`, `tests/integration/test_movimentacao_api.py`, `tests/falhas/` | Regras, ULID e fila; a API com repositório falso; o banco fora do ar (porta fechada, roda no CI) |
+| `tests/unit/test_movimentacao_postgres_duble.py`, `..._oracle_duble.py` | O SQL enviado a cada banco, com pool falso (sem eles a cobertura não chega a 100%) |
+| `tests/falhas/test_api_com_banco_fora.py` | A API inteira com o banco fora (cobre o `lifespan`). ADAPTE rota, corpo e nomes da configuração |
 
-Sem Oracle, apague `oracle.py` e o teste de Oracle; sem PostgreSQL, o inverso.
+Sem Oracle, apague `oracle.py` e os testes de Oracle; sem PostgreSQL, o inverso. Os testes usam o `tests/dubles.py` do
+módulo `bancos` e esperam o pool em `app.state.pool`.
 
 ## Como incluir
 

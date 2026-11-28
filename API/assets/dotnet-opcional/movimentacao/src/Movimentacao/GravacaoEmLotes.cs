@@ -81,8 +81,10 @@ public abstract class GravadorEmLotes<T>(
     {
         try
         {
-            while (await fila.Canal.Reader.WaitToReadAsync(stoppingToken).ConfigureAwait(false))
+            // A fila nunca é fechada: o laço só termina quando a aplicação para (cancelamento).
+            while (true)
             {
+                await fila.Canal.Reader.WaitToReadAsync(stoppingToken).ConfigureAwait(false);
                 await GravarAsync(RetirarLote(), stoppingToken).ConfigureAwait(false);
             }
         }
@@ -105,11 +107,6 @@ public abstract class GravadorEmLotes<T>(
 
     private async Task GravarAsync(List<T> lote, CancellationToken cancellationToken)
     {
-        if (lote.Count == 0)
-        {
-            return;
-        }
-
         try
         {
             await gravar(lote, cancellationToken).ConfigureAwait(false);

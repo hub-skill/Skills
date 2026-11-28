@@ -3,7 +3,8 @@
 import re
 from typing import Literal
 
-_PONTUACAO = re.compile(r"[.\-/\s]")
+# Pontuação e espaços, como no .NET. O \s sozinho também removeria os controles U+001C a U+001F.
+_PONTUACAO = re.compile(r"[.\-/]|[^\S\x1c-\x1f]")
 _CPF = re.compile(r"[0-9]{11}")  # [0-9], não \d: \d aceitaria dígitos Unicode como "٣"
 # CNPJ alfanumérico (Receita Federal, a partir de 2026): 12 posições [0-9A-Z] + 2 dígitos.
 _CNPJ = re.compile(r"[0-9A-Z]{12}[0-9]{2}")

@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using Oracle.ManagedDataAccess.Client;
 
 namespace ProjetoApi.Movimentacao;
@@ -7,6 +8,8 @@ namespace ProjetoApi.Movimentacao;
 /// SQL). Cada lote é uma transação: a movimentação e, quando houver, o seu erro. A string de conexão vem de
 /// <c>ConexoesOracle.Montar</c> (módulo bancos).
 /// </summary>
+[ExcludeFromCodeCoverage(Justification = "Usa tipos concretos do ODP.NET (CLOB, TIMESTAMP WITH TIME ZONE): "
+    + "só dá para conferir contra um Oracle real. Teste de ponta a ponta no ambiente com Oracle.")]
 public sealed class MovimentacaoOracle(string conexaoOracle, int timeoutSegundos = 5) : IRepositorioDeMovimentacao
 {
     private const string SqlMovimentacao =
